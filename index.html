@@ -161,9 +161,11 @@
   </div>
 
   <div class="card">
-    <h2>Últimos dias</h2>
-    <div id="recentes" class="vazio">Nenhum registro ainda.</div>
-    <div class="dica">Toque em um dia para corrigir ou excluir.</div>
+    <details id="detRecentes">
+      <summary>📅 Últimos dias</summary>
+      <div id="recentes" class="vazio" style="margin-top:6px">Nenhum registro ainda.</div>
+      <div class="dica">Toque em um dia para corrigir ou excluir.</div>
+    </details>
   </div>
 
   <div class="card">
@@ -1016,6 +1018,10 @@
   }
   function jaInstalei() { guarda('pontoInstalado', 'sim'); $('instalar').style.display = 'none'; }
 
+  if (/[?&]aviso=/.test(location.search)) {   // aberto pelo botão da notificação
+    guarda('pontoAlertaVisto', '');
+    history.replaceState(null, '', location.pathname);
+  }
   if (!window.PONTO_API || !window.PONTO_CHAVE) {
     $('app').style.display = 'none'; $('semConfig').style.display = 'block';
   }

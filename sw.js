@@ -1,5 +1,5 @@
 /* Meu Ponto - service worker: guarda a tela no celular para abrir sem internet. */
-const VERSAO = 'meu-ponto-v9';
+const VERSAO = 'meu-ponto-v10';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './config.js', './qrcode.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/favicon-64.png', './icons/badge-96.png'];
 
@@ -40,9 +40,9 @@ function avisarTelas(msg) {
 }
 const ICONE = './icons/icon-192.png', SELO = './icons/badge-96.png';
 const BOTOES = {
-  entrada: [{ action: 'registrar', title: '☀️ Registrar agora' }, { action: 'folga', title: 'Não fui trabalhar hoje' }],
-  almoco:  [{ action: 'registrar', title: '↩️ Registrar volta' }, { action: 'abrir', title: 'Abrir o app' }],
-  saida:   [{ action: 'registrar', title: '🏠 Registrar saída' }, { action: 'abrir', title: 'Abrir o app' }],
+  entrada: [{ action: 'abrir', title: '☀️ Registrar agora' }, { action: 'folga', title: 'Não fui trabalhar hoje' }],
+  almoco:  [{ action: 'abrir', title: '↩️ Registrar volta' }],
+  saida:   [{ action: 'abrir', title: '🏠 Registrar saída' }],
   diaTodo: [{ action: 'abrir', title: '✏️ Registrar o dia' }, { action: 'folga', title: 'Não trabalhei hoje' }]
 };
 const ACAO_PONTO = { entrada: 'entrada', almoco: 'volta', saida: 'saida' };
@@ -63,11 +63,12 @@ self.addEventListener('push', ev => {
   );
 });
 
-function abrirApp() {
+/** Abre o app (ou traz para a frente) já mostrando o pop-up para registrar o ponto. */
+function abrirApp(tipo) {
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
     const aberto = lista.find(c => c.url.indexOf(self.registration.scope) === 0);
     if (aberto) { aberto.postMessage({ tipo: 'checarAlerta' }); return aberto.focus(); }
-    return self.clients.openWindow('./');
+    return self.clients.openWindow('./?aviso=' + (tipo || 'geral'));
   });
 }
 
@@ -101,5 +102,5 @@ self.addEventListener('notificationclick', ev => {
     );
     return;
   }
-  ev.waitUntil(abrirApp());
+  ev.waitUntil(abrirApp(tipo));
 });
