@@ -1,5 +1,5 @@
 /* Meu Ponto - service worker: guarda a tela no celular para abrir sem internet. */
-const VERSAO = 'meu-ponto-v10';
+const VERSAO = 'meu-ponto-v11';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './config.js', './qrcode.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/favicon-64.png', './icons/badge-96.png'];
 
@@ -43,7 +43,8 @@ const BOTOES = {
   entrada: [{ action: 'abrir', title: '☀️ Registrar agora' }, { action: 'folga', title: 'Não fui trabalhar hoje' }],
   almoco:  [{ action: 'abrir', title: '↩️ Registrar volta' }],
   saida:   [{ action: 'abrir', title: '🏠 Registrar saída' }],
-  diaTodo: [{ action: 'abrir', title: '✏️ Registrar o dia' }, { action: 'folga', title: 'Não trabalhei hoje' }]
+  diaTodo: [{ action: 'abrir', title: '✏️ Registrar o dia' }, { action: 'folga', title: 'Não trabalhei hoje' }],
+  fechamento: [{ action: 'abrir', title: '📋 Revisar a semana' }]
 };
 const ACAO_PONTO = { entrada: 'entrada', almoco: 'volta', saida: 'saida' };
 

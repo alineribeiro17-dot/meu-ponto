@@ -110,6 +110,14 @@
   .cfg .msg.ok { display: block; background: #E4F1EA; color: #2D6B4F; }
   .cfg .msg.info { display: block; background: #FBE9D4; color: #7A4A12; }
   .avancado { margin-top: 18px; }
+  .chips { display: flex; gap: 8px; margin: 10px 0 6px; }
+  .chip { border: 1.5px solid #E2CFD5; background: #fff; color: #5D3140; border-radius: 999px; padding: 7px 14px;
+          font-size: 15px; font-weight: bold; cursor: pointer; }
+  .chip.ativo { background: #CF4173; border-color: #CF4173; color: #fff; }
+  .totFiltro { font-size: 14px; color: #6A5359; background: #FBF1F4; border-radius: 10px; padding: 8px 10px; }
+  .reg.pend { border-left: 3px solid #E0A526; padding-left: 8px; }
+  .reg .pendTxt { font-size: 13px; color: #9A6A00; margin-top: 2px; }
+  .pendBadge { font-size: 13px; font-weight: normal; color: #9A6A00; }
   .avancado summary { font-size: 16px; font-weight: bold; color: #7A6A70; cursor: pointer; padding: 8px 2px; }
   .btnSec { width: 100%; margin-top: 10px; padding: 12px; font-size: 16px; border: 2px solid #E2CFD5; border-radius: 12px;
             background: #fff; color: #5D3140; font-weight: bold; cursor: pointer; }
@@ -162,7 +170,13 @@
 
   <div class="card">
     <details id="detRecentes">
-      <summary>📅 Últimos dias</summary>
+      <summary>📅 Últimos dias <span id="pendBadge" class="pendBadge"></span></summary>
+      <div class="chips">
+        <button class="chip ativo" data-f="7" onclick="filtrarRecentes('7')">7 dias</button>
+        <button class="chip" data-f="15" onclick="filtrarRecentes('15')">15 dias</button>
+        <button class="chip" data-f="mes" onclick="filtrarRecentes('mes')">Mês</button>
+      </div>
+      <div id="totFiltro" class="totFiltro"></div>
       <div id="recentes" class="vazio" style="margin-top:6px">Nenhum registro ainda.</div>
       <div class="dica">Toque em um dia para corrigir ou excluir.</div>
     </details>
@@ -194,7 +208,7 @@
   </div>
 
   <div class="card">
-    <details>
+    <details id="detResumo">
       <summary>💰 Resumo e valor a receber</summary>
       <div class="linha2">
         <div><label>De</label><input type="date" id="rIni"></div>
@@ -255,6 +269,15 @@
       <div id="avisosStatus" style="font-size:16px;margin-top:10px"></div>
       <button class="btnSec" id="btnAvisosLiga" onclick="alternarAvisos()"></button>
       <button class="btnSec" id="btnTestarAviso" onclick="testarAvisoApp()" style="display:none">Enviar um aviso de teste</button>
+    </div>
+
+    <div class="card">
+      <h3>📊 Fechamento da semana</h3>
+      <div class="dica" style="font-size:15px">No fim do expediente, o app pergunta se você quer revisar os horários e gerar o demonstrativo.</div>
+      <label>Lembrar em</label>
+      <select id="cfgFechamento" onchange="salvarDiaFechamento(this.value)" style="width:100%;font-size:18px;padding:10px;border:1px solid #E2CFD5;border-radius:10px;background:#fff">
+        <option>Sexta</option><option>Sábado</option><option>Desligado</option>
+      </select>
     </div>
 
     <details id="detAvancado" class="avancado">
@@ -445,18 +468,12 @@
              '</b>. Toque no dia em "Últimos dias" para corrigir.</div>';
     }).join('');
 
-    $('recentes').className = e.recentes.length ? '' : 'vazio';
-    $('recentes').innerHTML = e.recentes.length ? e.recentes.map(function(r){
-      return '<div class="reg" onclick="abrirCorrecao(\'' + r.data + '\')"><div class="l1"><span><b>' + br(r.data) + '</b> ' +
-             dia(r.data).slice(0,3) + '</span><span>' + r.entrada + ' – ' + (r.saida || '…') + '</span><span>' +
-             (r.horas || '') + '</span></div>' + (r.almoco ? '<div class="l2">🍽️ almoço ' + r.saidaAlmoco + '–' +
-             r.voltaAlmoco + ' (' + r.almoco + ')</div>' : '') + '</div>';
-    }).join('') : 'Nenhum registro ainda.';
+    desenharRecentes();
 
     if (typeof atualizarAvisosUI === 'function') atualizarAvisosUI();
     setTimeout(checarAlerta, 400);
     if (!$('cData').value) $('cData').value = e.hoje;
-    if (!$('rFim').value) { $('rFim').value = e.hoje; $('rIni').value = isoMenos(e.hoje, 14); }
+    if (!$('rFim').value) { $('rFim').value = e.hoje; $('rIni').value = inicioDoPeriodo(e); }
     tick();
   }
 
@@ -476,6 +493,10 @@
     else if (motivo === 'perfil') msgConfig('info', '👋 Bem-vinda! Conte como você quer ser chamada e o seu nome completo.');
     else $('cfgMsg').className = 'msg';
     atualizarAvisosUI();
+    if (estado && estado.avisosCfg && estado.avisosCfg.fechamentoTexto) {
+      var ft = estado.avisosCfg.fechamentoTexto.toLowerCase();
+      $('cfgFechamento').value = ft.indexOf('s\u00e1b') === 0 || ft.indexOf('sab') === 0 ? 'Sábado' : (ft.indexOf('des') === 0 ? 'Desligado' : 'Sexta');
+    }
     $('cfg').className = 'cfg mostra';
   }
   function fecharConfig() { $('cfg').className = 'cfg'; }
@@ -623,12 +644,24 @@
     saida:   { ic: '🏠', tit: 'O registro de saída ainda não foi feito', momento: 'esqueceusaida',
                sim: '🏠 Estou saindo agora', cedo: '😅 Saí mais cedo e esqueci', nao: 'Ainda estou trabalhando',
                acao: 'saida', lbl: 'Que horas você saiu?' },
+    fechamento: { ic: '📊', tit: 'Fechamento da semana', momento: '',
+               sim: '📋 Revisar os horários', cedo: '📄 Gerar o demonstrativo', nao: 'Agora não', acao: '' },
     diaTodo: { ic: '🤔', tit: 'Nenhum registro de ponto hoje', momento: 'diasemregistro',
                sim: '✏️ Esqueci! Registrar o dia', cedo: '', nao: 'Não trabalhei hoje', acao: '' }
   };
   var PADRAO_LEMBRETE = { esqueceuentrada: 'Esqueceu de registrar a entrada? 🤔', esqueceualmoco: 'Ainda no almoço? 🍽️',
     esqueceusaida: 'Já foi embora? 🏠', diasemregistro: 'Não trabalhou hoje ou esqueceu de registrar o ponto? 🤔' };
   function alertaAgora(e) {
+    var r = alertaPonto(e);
+    if (r) return r;
+    var c = e && e.avisosCfg;
+    if (c && c.ligados && c.fechamento === new Date().getDay() && agoraMin() >= c.saida) {
+      var ab = (e.hojeRegs || []).filter(function (x) { return x.entrada && !x.saida; }).pop();
+      if (!ab) return 'fechamento';
+    }
+    return null;
+  }
+  function alertaPonto(e) {
     if (!e || !e.avisosCfg || !e.avisosCfg.ligados || e.semTrabalhoHoje) return null;
     if (guarda('pontoSemTrabalho') === hojeIso()) return null;
     var c = e.avisosCfg, m = agoraMin();
@@ -648,7 +681,9 @@
     var tipo = alertaAgora(estado);
     if (!tipo || guarda('pontoAlertaVisto') === hojeIso() + tipo) return;
     var p = POP[tipo];
-    var frase = sortearFrase(p.momento);
+    var frase = tipo === 'fechamento'
+      ? 'Fim de semana chegando! 🎉 Quer revisar os horários da semana e gerar o demonstrativo?'
+      : sortearFrase(p.momento);
     if (!frase || frase === PADRAO[p.momento]) frase = PADRAO_LEMBRETE[p.momento];
     $('paIc').textContent = p.ic; $('paIc').style.background = '#FBE4EC';
     $('paTit').textContent = p.tit; $('paTit').style.color = '#CF4173';
@@ -656,15 +691,17 @@
     $('paDica').textContent = '';
     $('paSim').textContent = p.sim;
     $('paSim').className = 'btn ' + (tipo === 'saida' ? 'vermelho' : (tipo === 'almoco' ? 'laranja' : 'verde'));
+    if (tipo === 'fechamento') $('paSim').className = 'btn2';
     $('paSim').onclick = function () {
       fecharAlerta(tipo);
+      if (tipo === 'fechamento') { revisarSemana(); return; }
       if (tipo === 'diaTodo') { abrirCorrecao(hojeIso()); setTimeout(function () { $('cEntrada').focus(); }, 400); }
       else marcar(p.acao);
     };
     $('paCedo').style.display = p.cedo ? 'block' : 'none';
     $('paCedo').textContent = p.cedo;
     $('paAjuste').style.display = 'none';
-    $('paCedo').onclick = function () {
+    $('paCedo').onclick = tipo === 'fechamento' ? function () { fecharAlerta(tipo); abrirDemonstrativo(); } : function () {
       $('paCedo').style.display = 'none'; $('paAjuste').style.display = 'block';
       $('paHoraLbl').textContent = p.lbl; $('paHora').value = ''; $('paHora').classList.remove('invalida');
       setTimeout(function () { $('paHora').focus(); }, 100);
@@ -700,6 +737,71 @@
     if (ev.data && ev.data.tipo === 'checarAlerta') { guarda('pontoAlertaVisto', ''); carregar(); }
     if (ev.data && ev.data.tipo === 'atualizar') carregar();
   });
+
+
+  /* ---------- Últimos dias: filtros e pendências ---------- */
+  var filtroRecentes = '7';
+  try { filtroRecentes = localStorage.getItem('pontoFiltro') || '7'; } catch (e) {}
+  function pendencia(r) {
+    if (!estado || r.data >= estado.hoje) return '';
+    if (r.entrada && !r.saida && r.saidaAlmoco && !r.voltaAlmoco) return 'falta a volta do almoço e a saída';
+    if (r.entrada && !r.saida) return 'falta o registro de saída';
+    if (r.saidaAlmoco && !r.voltaAlmoco) return 'falta a volta do almoço';
+    return '';
+  }
+  function inicioFiltro(f) {
+    var hoje = estado ? estado.hoje : hojeIso();
+    if (f === 'mes') return hoje.slice(0, 8) + '01';
+    return isoMenos(hoje, (f === '15' ? 15 : 7) - 1);
+  }
+  function filtrarRecentes(f) {
+    filtroRecentes = f; guarda('pontoFiltro', f);
+    desenharRecentes();
+  }
+  function desenharRecentes() {
+    if (!estado) return;
+    document.querySelectorAll('.chip').forEach(function (b) { b.className = 'chip' + (b.getAttribute('data-f') === filtroRecentes ? ' ativo' : ''); });
+    var ini = inicioFiltro(filtroRecentes);
+    var lista = (estado.recentes || []).filter(function (r) { return r.data >= ini; });
+    var totMin = 0, totVal = 0, dias = {}, nPend = 0;
+    lista.forEach(function (r) { totMin += r.min || 0; totVal += r.valor || 0; if (r.min) dias[r.data] = 1; });
+    (estado.recentes || []).forEach(function (r) { if (pendencia(r)) nPend++; });
+    $('pendBadge').textContent = nPend ? '· ⚠️ ' + nPend + (nPend > 1 ? ' pendentes' : ' pendente') : '';
+    var nDias = Object.keys(dias).length;
+    $('totFiltro').innerHTML = lista.length
+      ? '<b>' + nDias + (nDias === 1 ? ' dia' : ' dias') + '</b> · ' + hm(totMin) + ' · <b>' + brl(Math.round(totVal * 100) / 100) + '</b>'
+      : 'Nenhum registro nesse período.';
+    $('recentes').className = lista.length ? '' : 'vazio';
+    $('recentes').innerHTML = lista.map(function (r) {
+      var p = pendencia(r);
+      return '<div class="reg' + (p ? ' pend' : '') + '" onclick="abrirCorrecao(\'' + r.data + '\')"><div class="l1"><span><b>' + br(r.data) + '</b> ' +
+        dia(r.data).slice(0, 3) + '</span><span>' + r.entrada + ' – ' + (r.saida || '…') + '</span><span>' +
+        (r.horas || '') + '</span></div>' + (r.almoco ? '<div class="l2">🍽️ almoço ' + r.saidaAlmoco + '–' +
+        r.voltaAlmoco + ' (' + r.almoco + ')</div>' : '') + (p ? '<div class="pendTxt">⚠️ ' + p + '</div>' : '') + '</div>';
+    }).join('');
+  }
+  /** Início sugerido do demonstrativo: dia seguinte ao último pagamento (se recente) ou 7 dias atrás. */
+  function inicioDoPeriodo(e) {
+    var hoje = e.hoje, uf = e.ultimoFechamento || '';
+    if (uf && uf < hoje && uf >= isoMenos(hoje, 31)) return isoMenos(uf, -1);
+    return isoMenos(hoje, 6);
+  }
+
+  /* ---------- Fechamento da semana ---------- */
+  function revisarSemana() {
+    $('detRecentes').open = true; filtrarRecentes('7');
+    setTimeout(function () { $('detRecentes').scrollIntoView({ behavior: 'smooth' }); }, 150);
+  }
+  function abrirDemonstrativo() {
+    $('detResumo').open = true;
+    $('rFim').value = estado.hoje; $('rIni').value = inicioDoPeriodo(estado);
+    calcular();
+    setTimeout(function () { $('detResumo').scrollIntoView({ behavior: 'smooth' }); }, 150);
+  }
+  function salvarDiaFechamento(v) {
+    window.pontoApi('salvarFechamento', [v]).then(function (e) { renderComFila(e); toast('Lembrete de fechamento: ' + v + ' ✅'); })
+      .catch(function (err) { toast(erroDeRede(err) ? 'Sem internet agora. Tente de novo.' : String(err.message || err), true); });
+  }
 
   /* ---------- Frases ---------- */
   var VISUAL = {
