@@ -115,7 +115,20 @@
           font-size: 15px; font-weight: bold; cursor: pointer; }
   .chip.ativo { background: #CF4173; border-color: #CF4173; color: #fff; }
   .totFiltro { font-size: 14px; color: #6A5359; background: #FBF1F4; border-radius: 10px; padding: 8px 10px; }
-  .reg.pend { border-left: 3px solid #E0A526; padding-left: 8px; }
+  .reg { padding: 10px 8px; margin: 0 -8px; border-bottom: 1px solid #F3E8EA; border-radius: 10px; cursor: pointer;
+         transition: background .15s; -webkit-tap-highlight-color: transparent; }
+  .reg:hover { background: #FBF1F4; }
+  .reg:active { background: #F6E3E8; }
+  .reg .l1 { display: grid; grid-template-columns: 96px 1fr 58px; align-items: center; gap: 6px; }
+  .reg .rData small { color: #8E7D83; font-size: 13px; }
+  .reg .rHora { text-align: center; font-variant-numeric: tabular-nums; }
+  .reg .rTot { text-align: right; font-weight: bold; color: #5D3140; font-variant-numeric: tabular-nums; }
+  .reg .falta { color: #C9A227; }
+  .reg .l2 { padding-left: 2px; }
+  .reg.pend { border-left: 3px solid #E0A526; border-radius: 0 10px 10px 0; padding-left: 10px; }
+  .totFiltro .totLinha { display: flex; justify-content: space-between; font-size: 15px; color: #5D3140; }
+  .totFiltro .totLinha b { font-size: 17px; color: #2D6B4F; }
+  .totFiltro .totSub { font-size: 13px; color: #8E7D83; margin-top: 2px; }
   .reg .pendTxt { font-size: 13px; color: #9A6A00; margin-top: 2px; }
   .pendBadge { font-size: 13px; font-weight: normal; color: #9A6A00; }
   .avancado summary { font-size: 16px; font-weight: bold; color: #7A6A70; cursor: pointer; padding: 8px 2px; }
@@ -463,7 +476,8 @@
     mostra('btnVolta', noAlmoco);
     mostra('btnSaida', ab && !noAlmoco);
 
-    $('pendentes').innerHTML = e.pendentes.map(function(p){
+    $('pendentes').innerHTML = '';   // pendências aparecem só em "Últimos dias"
+    if (false) e.pendentes.map(function(p){
       return '<div class="aviso">⚠️ Faltou marcar a saída de <b>' + dia(p.data) + ', ' + br(p.data) +
              '</b>. Toque no dia em "Últimos dias" para corrigir.</div>';
     }).join('');
@@ -768,16 +782,22 @@
     (estado.recentes || []).forEach(function (r) { if (pendencia(r)) nPend++; });
     $('pendBadge').textContent = nPend ? '· ⚠️ ' + nPend + (nPend > 1 ? ' pendentes' : ' pendente') : '';
     var nDias = Object.keys(dias).length;
+    var pendFiltro = lista.filter(function (r) { return pendencia(r); }).length;
+    var rotulo = { '7': 'Últimos 7 dias', '15': 'Últimos 15 dias', 'mes': 'Este mês' }[filtroRecentes];
     $('totFiltro').innerHTML = lista.length
-      ? '<b>' + nDias + (nDias === 1 ? ' dia' : ' dias') + '</b> · ' + hm(totMin) + ' · <b>' + brl(Math.round(totVal * 100) / 100) + '</b>'
+      ? '<div class="totLinha"><span>' + rotulo + '</span><b>' + brl(Math.round(totVal * 100) / 100) + '</b></div>' +
+        '<div class="totSub">' + nDias + (nDias === 1 ? ' dia completo' : ' dias completos') + ' · ' + hm(totMin) + ' trabalhadas' +
+        (pendFiltro ? '<br>⚠️ ' + pendFiltro + (pendFiltro > 1 ? ' dias com horário faltando não entram' : ' dia com horário faltando não entra') + ' no total' : '') + '</div>'
       : 'Nenhum registro nesse período.';
     $('recentes').className = lista.length ? '' : 'vazio';
     $('recentes').innerHTML = lista.map(function (r) {
       var p = pendencia(r);
-      return '<div class="reg' + (p ? ' pend' : '') + '" onclick="abrirCorrecao(\'' + r.data + '\')"><div class="l1"><span><b>' + br(r.data) + '</b> ' +
-        dia(r.data).slice(0, 3) + '</span><span>' + r.entrada + ' – ' + (r.saida || '…') + '</span><span>' +
-        (r.horas || '') + '</span></div>' + (r.almoco ? '<div class="l2">🍽️ almoço ' + r.saidaAlmoco + '–' +
-        r.voltaAlmoco + ' (' + r.almoco + ')</div>' : '') + (p ? '<div class="pendTxt">⚠️ ' + p + '</div>' : '') + '</div>';
+      return '<div class="reg' + (p ? ' pend' : '') + '" onclick="abrirCorrecao(\'' + r.data + '\')">' +
+        '<div class="l1"><span class="rData"><b>' + br(r.data) + '</b> <small>' + dia(r.data).slice(0, 3) + '</small></span>' +
+        '<span class="rHora">' + r.entrada + ' – ' + (r.saida || '<span class="falta">--:--</span>') + '</span>' +
+        '<span class="rTot">' + (r.horas || '') + '</span></div>' +
+        (r.almoco ? '<div class="l2">🍽️ almoço ' + r.saidaAlmoco + '–' + r.voltaAlmoco + ' (' + r.almoco + ')</div>' : '') +
+        (p ? '<div class="pendTxt">⚠️ ' + p + ' · toque para corrigir</div>' : '') + '</div>';
     }).join('');
   }
   /** Início sugerido do demonstrativo: dia seguinte ao último pagamento (se recente) ou 7 dias atrás. */
@@ -1012,6 +1032,13 @@
       if (n === null) { $(id).classList.add('invalida'); ruim = ruim || id; } else $(id).value = n;
     });
     if (ruim) { $(ruim).focus(); return toast('Confira o horário em vermelho (ex.: 07:30).', true); }
+    var diaC = $('cData').value, hojeC = hojeIso();
+    if (!$('cEntrada').value) { $('cEntrada').classList.add('invalida'); $('cEntrada').focus();
+      return toast('Informe o horário de entrada (ou use "Excluir o dia inteiro").', true); }
+    if (diaC < hojeC && !$('cSaida').value) { $('cSaida').classList.add('invalida'); $('cSaida').focus();
+      return toast('Informe o horário de saída. Só o dia de hoje pode ficar sem saída.', true); }
+    if ($('cSaiAlm').value && !$('cVolAlm').value && (diaC < hojeC || $('cSaida').value)) { $('cVolAlm').classList.add('invalida'); $('cVolAlm').focus();
+      return toast('Informe a volta do almoço (ou apague a saída para o almoço).', true); }
     carregando(true);
     google.script.run.withSuccessHandler(function(e){
       carregando(false); render(e); toast('Horário salvo ✅'); $('detCorrigir').open = false;
